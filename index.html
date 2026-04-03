@@ -264,6 +264,9 @@ const S = {
 
   soiBody: null,
   soiFlash: 0,
+  soiPrevTScl: null,  // time scale saved before SOI entry, restored on exit
+
+  configSpd: 0.018,   // current planet-motion speed in configure phase (lerped)
 
   cam:    { x:0, y:0, zoom:40 },
   camTgt: { x:0, y:0, zoom:40 },
@@ -731,8 +734,10 @@ function selectMission(id) {
   S.ship    = null;
   S.trail   = [];
   S.traj    = [];
-  S.soiBody = null;
-  S.soiFlash= 0;
+  S.soiBody    = null;
+  S.soiFlash   = 0;
+  S.soiPrevTScl= null;
+  S.configSpd  = 0.018;
   S.energy  = B[id].eh || 0.5;
   S.tScl    = B[id].ts || 0.05;
   S.trajDirty = true;
@@ -845,7 +850,22 @@ function checkSOI() {
     if (dx*dx+dy*dy < soi*soi) { newSOI=b.id; break; }
   }
   if (newSOI !== S.soiBody) {
-    if (newSOI) S.soiFlash = 1;
+    if (newSOI) {
+      S.soiFlash = 1;
+      if (S.soiPrevTScl === null) {               // entering SOI: slow down
+        S.soiPrevTScl = S.tScl;
+        S.tScl = Math.max(S.tScl * 0.08, 0.02);  // 8% of current speed, min 0.02 yr/s
+        syncTimescaleUI();
+        document.getElementById('hint').textContent =
+          `⏸ TIME SLOWED — ${B[newSOI].name} gravity assist`;
+      }
+    } else if (S.soiPrevTScl !== null) {          // exiting SOI: restore speed
+      S.tScl = S.soiPrevTScl;
+      S.soiPrevTScl = null;
+      syncTimescaleUI();
+      document.getElementById('hint').textContent =
+        'Gravity assist complete. Adjust time speed as needed.';
+    }
     S.soiBody = newSOI;
   }
   if (S.soiFlash > 0) S.soiFlash = Math.max(0, S.soiFlash-0.016);
@@ -881,8 +901,18 @@ function refreshTraj(now) {
               : (tid==='saturn'||tid==='jupiter')  ? 1500
               : 700;
 
-  S.traj     = predictTraj(lx,ly,vx,vy,S.t,pyrs,steps);
+  S.traj = predictTraj(lx,ly,vx,vy,S.t,pyrs,steps);
+  const prevOnCourse = S.onCourse;
   S.onCourse = checkOnCourse(S.traj, tid);
+  if (S.onCourse !== prevOnCourse) {
+    if (S.onCourse) {
+      document.getElementById('hint').textContent =
+        '⏸ TIME SLOWED — launch window open! Hit LAUNCH!';
+    } else {
+      document.getElementById('hint').textContent =
+        S.assist ? 'Green ▼ shows optimal energy. Watch for LAUNCH NOW! indicator.' : '';
+    }
+  }
 }
 
 // ═══════════════════════════════════════════════════════
@@ -942,6 +972,7 @@ function showSel() {
 }
 
 function showCfg() {
+  S.phase = 'configure';
   const b = B[S.target];
   document.getElementById('sel').style.display = 'none';
   document.getElementById('cfg').style.display = 'flex';
@@ -1215,8 +1246,10 @@ function loop(ts) {
   if (S.phase==='flying'||S.phase==='returning') {
     simulate(dt);
   } else {
-    // Slowly advance planets so player can see alignment forming
-    S.t += dt * 0.018;
+    // Advance planets; slow down when a launch window is open so the player can react
+    const targetSpd = (S.phase === 'configure' && S.onCourse) ? 0.003 : 0.018;
+    S.configSpd += (targetSpd - S.configSpd) * Math.min(1, dt * 2.5);
+    S.t += dt * S.configSpd;
   }
 
   // Trajectory preview (configure phase)
