@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Space Explorer</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Courier New',Courier,monospace;color:#c0d0f0}
+body{display:flex;flex-direction:column}
+#c{display:block;flex:1 1 auto;min-height:0;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+
+/* ── HUD ── */
+#hud{position:absolute;top:0;left:0;right:0;padding:8px;display:flex;justify-content:space-between;pointer-events:none;z-index:10}
+.hbox{background:rgba(1,5,20,.88);border:1px solid rgba(50,90,180,.35);border-radius:8px;padding:6px 10px;font-size:11px;line-height:1.8}
+.hk{color:#445577}.hv{color:#88bbff;font-weight:bold}
+#assist-badge{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,30,10,.85);border:1px solid #2a6040;border-radius:20px;padding:3px 12px;font-size:10px;color:#4ade80;letter-spacing:1px;pointer-events:none}
+
+/* ── ZOOM BUTTONS ── */
+#zc{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:10}
+.zbtn{width:34px;height:34px;background:rgba(1,5,20,.88);border:1px solid rgba(50,90,180,.4);border-radius:7px;color:#7090d0;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none}
+.zbtn:active{background:rgba(20,50,120,.9)}
+
+/* ── BOTTOM PANEL ── */
+#bot{flex:0 0 auto;background:rgba(1,3,14,.97);border-top:1px solid rgba(40,75,160,.4);padding:8px 12px;z-index:20;user-select:none}
+.ph{text-align:center;font-size:10px;letter-spacing:2px;color:#334466;margin-bottom:7px;text-transform:uppercase}
+
+/* level select */
+#sel{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.lbtn{background:rgba(8,16,50,.8);border:1px solid rgba(50,90,180,.4);border-radius:20px;color:#9ab0d8;font-family:inherit;font-size:12px;padding:5px 14px;cursor:pointer;white-space:nowrap;transition:background .15s}
+.lbtn:active,.lbtn:hover{background:rgba(25,55,130,.9)}
+.lbtn.done{border-color:#2a6040;color:#4ade80}
+
+/* configure */
+#cfg{display:none;flex-direction:column;gap:6px}
+.crow{display:flex;align-items:center;gap:8px}
+.clbl{font-size:10px;color:#445577;min-width:70px;letter-spacing:1px}
+.swrap{flex:1;position:relative;padding-top:20px}
+.shint{position:absolute;top:0;font-size:9px;color:#4ade80;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+.shint::after{content:'▼';display:block;text-align:center;line-height:1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:3px;outline:none;background:linear-gradient(to right,#a03018 0%,#a03018 50%,#1a3ea0 50%,#1a3ea0 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#ddeeff;cursor:pointer;border:2px solid #4090e0;box-shadow:0 0 8px rgba(60,140,240,.5)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#ddeeff;cursor:pointer;border:2px solid #4090e0}
+#ts-range{background:rgba(15,30,70,.5)}
+.eval{font-size:11px;min-width:36px;text-align:right;color:#88aacc}
+.blaunch{background:linear-gradient(135deg,#7a1010,#c01818);border:none;border-radius:8px;color:#fff;font-family:inherit;font-size:13px;font-weight:bold;padding:9px 18px;cursor:pointer;letter-spacing:1px;white-space:nowrap;box-shadow:0 0 14px rgba(200,30,30,.4)}
+.blaunch:active{opacity:.85;transform:scale(.97)}
+.bsm{background:rgba(8,16,50,.8);border:1px solid rgba(50,90,180,.4);border-radius:6px;color:#9ab0d8;font-family:inherit;font-size:11px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.bsm:active{background:rgba(25,55,130,.9)}
+.twrap{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:10px;color:#445577;letter-spacing:1px}
+.tog{width:30px;height:16px;background:rgba(50,65,100,.4);border:1px solid rgba(50,90,180,.3);border-radius:8px;position:relative;transition:background .2s}
+.tog.on{background:rgba(20,80,45,.5);border-color:#3a9060}
+.tog::after{content:'';position:absolute;width:10px;height:10px;background:#6070a0;border-radius:50%;top:2px;left:2px;transition:transform .2s,background .2s}
+.tog.on::after{transform:translateX(14px);background:#4ade80}
+
+/* flight */
+#fly{display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.tsval{font-size:11px;min-width:58px;color:#88aacc}
+
+/* ── MODAL ── */
+#modal{display:none;position:absolute;inset:0;background:rgba(0,0,15,.78);z-index:50;align-items:center;justify-content:center}
+#modal.show{display:flex}
+#mbox{background:rgba(1,4,22,.98);border:1px solid rgba(50,110,220,.45);border-radius:14px;padding:24px 28px;max-width:310px;width:92%;text-align:center}
+#mtitle{font-size:19px;margin-bottom:10px}
+#mtext{font-size:12px;color:#5868a0;line-height:1.65;margin-bottom:18px;white-space:pre-line}
+#mbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.bprim{background:rgba(22,68,200,.7);border:1px solid rgba(50,120,240,.5);border-radius:8px;color:#b0ccff;font-family:inherit;font-size:12px;padding:8px 16px;cursor:pointer}
+.bprim:active{opacity:.8}
+.bsec{background:rgba(15,22,50,.7);border:1px solid rgba(50,70,110,.4);border-radius:8px;color:#7080a8;font-family:inherit;font-size:12px;padding:8px 16px;cursor:pointer}
+
+/* hint bar */
+#hint{position:absolute;font-size:10px;color:#334466;pointer-events:none;text-align:center;left:0;right:0;padding:3px}
+
+@media(max-width:480px){
+  .clbl{min-width:55px;font-size:9px}
+  .blaunch{font-size:12px;padding:8px 13px}
+  .lbtn{font-size:11px;padding:4px 10px}
+  .hbox{font-size:10px;padding:5px 8px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="hbox">
+    <div id="hm" class="hv">SELECT MISSION</div>
+    <div><span class="hk">T+&nbsp;</span><span id="ht" class="hv">—</span></div>
+  </div>
+  <div class="hbox" style="text-align:right;min-width:118px">
+    <div><span class="hk">SPD&nbsp;</span><span id="hspd" class="hv">—</span></div>
+    <div><span class="hk">DST&nbsp;</span><span id="hdst" class="hv">—</span></div>
+  </div>
+</div>
+<div id="assist-badge">⬤ ASSISTANCE ON</div>
+
+<div id="zc">
+  <button class="zbtn" id="z+">+</button>
+  <button class="zbtn" id="z-">−</button>
+  <button class="zbtn" id="zf" style="font-size:13px">⊡</button>
+</div>
+
+<div id="modal"><div id="mbox">
+  <div id="mtitle"></div>
+  <div id="mtext"></div>
+  <div id="mbtns"></div>
+</div></div>
+
+<div id="bot">
+  <!-- Level select -->
+  <div id="sel">
+    <div class="ph" style="width:100%">CHOOSE YOUR DESTINATION</div>
+  </div>
+
+  <!-- Configure launch -->
+  <div id="cfg">
+    <div class="ph" id="ctitle">MISSION</div>
+    <div class="crow">
+      <span class="clbl">ENERGY</span>
+      <div class="swrap">
+        <div class="shint" id="ehint" style="left:50%;display:none">OPTIMAL</div>
+        <input type="range" id="eslider" min="0" max="100" value="50">
+      </div>
+      <span class="eval" id="eval">50%</span>
+      <button class="blaunch" id="blaunch">LAUNCH</button>
+    </div>
+    <div class="crow" style="justify-content:space-between">
+      <label class="twrap" id="atog">
+        <div class="tog on" id="aknob"></div>
+        ASSISTANCE
+      </label>
+      <span id="chint" style="font-size:10px;color:#334466;flex:1;text-align:center;margin:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button class="bsm" id="bback">← BACK</button>
+    </div>
+  </div>
+
+  <!-- In-flight controls -->
+  <div id="fly">
+    <div class="ph" id="ftitle" style="width:100%">IN FLIGHT</div>
+    <span class="clbl">TIME</span>
+    <input type="range" id="ts-range" min="0" max="100" value="50" style="flex:1;min-width:80px">
+    <span class="tsval" id="tsval">—</span>
+    <button class="bsm" id="bfollow">📷 SHIP</button>
+    <button class="bsm" id="boverview">🌌 SYS</button>
+    <button class="bsm" id="babort" style="color:#c04030;border-color:#c0403044">ABORT</button>
+  </div>
+</div>
+
+<div id="hint"></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════════════
+const G      = 4 * Math.PI * Math.PI;  // AU³/yr² per M☉ (Gaussian)
+const V_E    = 2 * Math.PI;            // Earth orbital speed ~6.283 AU/yr
+const MAX_DV = 15;                     // Max Δv from slider (AU/yr)
+const MAX_DT = 0.003;                  // Max physics step (yrs) ~1.1 days
+
+// ═══════════════════════════════════════════════════════
+// CELESTIAL BODIES
+// ═══════════════════════════════════════════════════════
+const BD = [
+  // id, name, mass(M☉), orb(AU), period(yr), startAngle, parent
+  // col, glow, sz(px), rings
+  // isTarget, capR(AU), eHint(0-1), pYrs(pred yrs), tScl(yr/s), diff, hint
+  { id:'sun',     name:'Sun',     mass:1.0,      orb:0,       per:0,       a0:0,    par:null,
+    col:'#fff7a0', glo:'#ff9900', sz:18, rings:false,
+    tgt:true, cap:0.12, eh:0.08, py:8,   ts:0.3,  df:'★★★★★',
+    hint:'Aim for near-solar flyby. Venus+Mercury assists shed angular momentum.' },
+  { id:'mercury', name:'Mercury', mass:1.65e-7,  orb:0.387,  per:0.2408,  a0:0.8,  par:null,
+    col:'#9a7d6a', glo:'#9a7d6a', sz:4,  rings:false,
+    tgt:true, cap:0.025, eh:0.39, py:3,   ts:0.1,  df:'★★★☆☆',
+    hint:'Retrograde burn needed (35–45%). Slow down to fall inward.' },
+  { id:'venus',   name:'Venus',   mass:2.45e-6,  orb:0.723,  per:0.6152,  a0:2.1,  par:null,
+    col:'#e8c56a', glo:'#c8a040', sz:6,  rings:false,
+    tgt:true, cap:0.04, eh:0.46, py:2,   ts:0.08, df:'★★☆☆☆',
+    hint:'Reduce speed to fall inward. Try 40–50% energy.' },
+  { id:'earth',   name:'Earth',   mass:3.0e-6,   orb:1.0,    per:1.0,     a0:0,    par:null,
+    col:'#3b82f6', glo:'#1a4ed8', sz:6,  rings:false,
+    tgt:false, cap:0.04, eh:null, py:null, ts:null, df:null, hint:null },
+  { id:'moon',    name:'Moon',    mass:3.7e-8,   orb:0.00257,per:0.07481, a0:1.2,  par:'earth',
+    col:'#b4b4b4', glo:'#909090', sz:3,  rings:false,
+    tgt:true, cap:0.002, eh:0.51, py:0.3, ts:0.002, df:'★☆☆☆☆',
+    hint:'Tiny prograde boost 51–55%. Time it right!' },
+  { id:'mars',    name:'Mars',    mass:3.21e-7,  orb:1.524,  per:1.8808,  a0:3.5,  par:null,
+    col:'#e05a3a', glo:'#b02818', sz:5,  rings:false,
+    tgt:true, cap:0.04, eh:0.56, py:4,   ts:0.06, df:'★★☆☆☆',
+    hint:'Classic Hohmann transfer. 55–65% energy, watch alignment!' },
+  { id:'jupiter', name:'Jupiter', mass:9.54e-4,  orb:5.203,  per:11.862,  a0:0.3,  par:null,
+    col:'#c8a87a', glo:'#a07840', sz:14, rings:false,
+    tgt:true, cap:0.12, eh:0.62, py:20,  ts:0.4,  df:'★★★☆☆',
+    hint:'60–70% energy. Mars assist optional. Jupiter SOI is huge!' },
+  { id:'saturn',  name:'Saturn',  mass:2.86e-4,  orb:9.537,  per:29.457,  a0:1.5,  par:null,
+    col:'#d4c070', glo:'#b0a040', sz:12, rings:true,
+    tgt:true, cap:0.10, eh:0.65, py:40,  ts:1.0,  df:'★★★★☆',
+    hint:'Jupiter slingshot is almost essential! ~65–70% energy.' },
+  { id:'uranus',  name:'Uranus',  mass:4.36e-5,  orb:19.191, per:84.011,  a0:4.1,  par:null,
+    col:'#7de8e8', glo:'#40c0c0', sz:9,  rings:false,
+    tgt:true, cap:0.08, eh:0.67, py:90,  ts:3.0,  df:'★★★★☆',
+    hint:'Multi-body assist chain. Jupiter then Saturn works well.' },
+  { id:'neptune', name:'Neptune', mass:5.15e-5,  orb:30.069, per:164.79,  a0:2.8,  par:null,
+    col:'#5070e8', glo:'#3050c0', sz:9,  rings:false,
+    tgt:true, cap:0.08, eh:0.68, py:180, ts:6.0,  df:'★★★★★',
+    hint:'Voyager-style assist chain. Years of patience required!' },
+];
+
+const B = {};  // id → body
+BD.forEach(b => B[b.id] = b);
+const TARGETS = BD.filter(b => b.tgt);
+
+// ═══════════════════════════════════════════════════════
+// STARS (static parallax background)
+// ═══════════════════════════════════════════════════════
+const STARS = Array.from({length:380}, () => ({
+  x: Math.random()*9000-4500,
+  y: Math.random()*9000-4500,
+  r: Math.random()*1.6+0.2,
+  a: Math.random()*0.65+0.25,
+}));
+
+// ═══════════════════════════════════════════════════════
+// CANVAS
+// ═══════════════════════════════════════════════════════
+const cv  = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+function resize() {
+  const bot = document.getElementById('bot');
+  cv.width  = window.innerWidth;
+  cv.height = window.innerHeight - bot.offsetHeight;
+  // Reposition hint bar
+  document.getElementById('hint').style.top = (cv.height - 22) + 'px';
+}
+window.addEventListener('resize', () => { resize(); });
+
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+const S = {
+  phase:   'select',  // select | configure | flying | arrived | returning | complete
+  target:  null,      // body id
+  ret:     false,     // returning to Earth
+  done:    new Set(),
+
+  t:       0,         // sim time (years)
+  tScl:    0.05,      // years per real second
+
+  ship:    null,      // { x,y,vx,vy }
+  trail:   [],        // [{ x,y }]
+  shipAge: 0,         // sim time since launch
+
+  energy:  0.5,
+  assist:  true,
+
+  traj:    [],        // trajectory preview
+  onCourse:false,
+  trajDirty: true,
+  lastTraj: 0,
+
+  soiBody: null,
+  soiFlash: 0,
+
+  cam:    { x:0, y:0, zoom:40 },
+  camTgt: { x:0, y:0, zoom:40 },
+  follow: false,
+
+  drag: false,
+  dragP: null,
+  dragC: null,
+  pinchD0: 0,
+  pinchZ0: 0,
+};
+
+// ═══════════════════════════════════════════════════════
+// COORDINATE TRANSFORMS
+// ═══════════════════════════════════════════════════════
+function w2s(wx, wy) {
+  return {
+    px: cv.width/2  + (wx - S.cam.x) * S.cam.zoom,
+    py: cv.height/2 - (wy - S.cam.y) * S.cam.zoom,
+  };
+}
+function s2w(px, py) {
+  return {
+    x:  (px - cv.width/2)  / S.cam.zoom + S.cam.x,
+    y: -(py - cv.height/2) / S.cam.zoom + S.cam.y,
+  };
+}
+
+// ═══════════════════════════════════════════════════════
+// PHYSICS
+// ═══════════════════════════════════════════════════════
+function bPos(b, t) {
+  if (!b.orb) return {x:0, y:0};
+  const a = b.a0 + 2*Math.PI * t / b.per;
+  let x = b.orb * Math.cos(a);
+  let y = b.orb * Math.sin(a);
+  if (b.par) {
+    const pp = bPos(B[b.par], t);
+    x += pp.x; y += pp.y;
+  }
+  return {x, y};
+}
+
+function grav(x, y, t) {
+  let ax=0, ay=0;
+  for (const b of BD) {
+    const p = bPos(b, t);
+    const dx=p.x-x, dy=p.y-y;
+    const r2 = dx*dx + dy*dy;
+    if (r2 < 1e-10) continue;
+    const r = Math.sqrt(r2);
+    const a = G * b.mass / r2;
+    ax += a*dx/r; ay += a*dy/r;
+  }
+  return {ax, ay};
+}
+
+function stepV(s, dt, t) {
+  const {ax:a0x,ay:a0y} = grav(s.x, s.y, t);
+  s.x += s.vx*dt + 0.5*a0x*dt*dt;
+  s.y += s.vy*dt + 0.5*a0y*dt*dt;
+  const {ax:a1x,ay:a1y} = grav(s.x, s.y, t+dt);
+  s.vx += 0.5*(a0x+a1x)*dt;
+  s.vy += 0.5*(a0y+a1y)*dt;
+}
+
+function predictTraj(x0,y0,vx0,vy0,t0,years,steps) {
+  const pts = [];
+  let x=x0, y=y0, vx=vx0, vy=vy0, t=t0;
+  const dt = years/steps;
+  const skip = Math.max(1, Math.floor(steps/160));
+  for (let i=0; i<steps; i++) {
+    const {ax:a0x,ay:a0y} = grav(x, y, t);
+    x += vx*dt + 0.5*a0x*dt*dt;
+    y += vy*dt + 0.5*a0y*dt*dt;
+    const {ax:a1x,ay:a1y} = grav(x, y, t+dt);
+    vx += 0.5*(a0x+a1x)*dt;
+    vy += 0.5*(a0y+a1y)*dt;
+    t += dt;
+    if (i%skip===0) pts.push({x,y,t});
+    if (x*x+y*y < 0.0004) break; // hit sun
+  }
+  return pts;
+}
+
+function checkOnCourse(pts, tid) {
+  const tb = B[tid];
+  if (!tb) return false;
+  const cap2 = (tb.cap * 2.5) ** 2;
+  for (const p of pts) {
+    const tp = bPos(tb, p.t);
+    const dx=p.x-tp.x, dy=p.y-tp.y;
+    if (dx*dx+dy*dy < cap2) return true;
+  }
+  return false;
+}
+
+function soiR(b) {
+  if (!b.orb) return Infinity;
+  return b.orb * Math.pow(b.mass, 0.4);
+}
+
+// Launch velocities
+function launchVel(energy, ep) {
+  const ang = Math.atan2(ep.y, ep.x);
+  const px = -Math.sin(ang), py = Math.cos(ang);
+  const v = V_E + (energy - 0.5) * MAX_DV;
+  return { vx: v*px, vy: v*py };
+}
+
+function returnVel(energy, pos, body) {
+  // For Moon: use numerical velocity of Moon to get heliocentric frame right
+  if (body.id === 'moon') {
+    const DT = 0.0001;
+    const p0 = bPos(body, S.t);
+    const p1 = bPos(body, S.t+DT);
+    const vmx = (p1.x-p0.x)/DT, vmy = (p1.y-p0.y)/DT;
+    // Retrograde around Earth = kick toward Earth
+    const ep = bPos(B.earth, S.t);
+    const dx=ep.x-pos.x, dy=ep.y-pos.y;
+    const r = Math.sqrt(dx*dx+dy*dy);
+    // Small kick toward Earth (0-2 AU/yr based on slider)
+    const kick = (0.6 - energy) * 4; // at energy=0.35 → kick=1.0 toward Earth
+    return { vx: vmx + kick*(dx/r), vy: vmy + kick*(dy/r) };
+  }
+  const ang = Math.atan2(pos.y, pos.x);
+  const px = -Math.sin(ang), py = Math.cos(ang);
+  const orbV = body.orb > 0 ? Math.sqrt(G / body.orb) : V_E;
+  const v = orbV + (energy - 0.5) * MAX_DV;
+  return { vx: v*px, vy: v*py };
+}
+
+// ═══════════════════════════════════════════════════════
+// CAMERA
+// ═══════════════════════════════════════════════════════
+function lerpCam(dt) {
+  const k = Math.min(1, dt*5.5);
+  S.cam.x    += (S.camTgt.x    - S.cam.x)    * k;
+  S.cam.y    += (S.camTgt.y    - S.cam.y)    * k;
+  S.cam.zoom += (S.camTgt.zoom - S.cam.zoom) * k;
+}
+
+function fitZoom(tid) {
+  const b = B[tid];
+  if (tid==='moon') return Math.min(cv.width,cv.height)*0.35 / 0.009;
+  const maxR = Math.max((b&&b.orb)||0, 1.0) * 1.5;
+  return Math.min(cv.width,cv.height)*0.42 / maxR;
+}
+
+function camForMission(tid) {
+  const b = B[tid];
+  const zoom = fitZoom(tid);
+  if (tid==='moon') {
+    const ep = bPos(B.earth, S.t);
+    S.camTgt = {x:ep.x, y:ep.y, zoom};
+  } else {
+    const tp = bPos(b, S.t);
+    const ep = bPos(B.earth, S.t);
+    S.camTgt = {x:(ep.x+tp.x)/2, y:(ep.y+tp.y)/2, zoom};
+  }
+  S.cam = {...S.camTgt};
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDERING
+// ═══════════════════════════════════════════════════════
+function drawStars() {
+  ctx.save();
+  for (const s of STARS) {
+    const {px,py} = w2s(s.x*0.038, s.y*0.038);
+    if (px<-3||px>cv.width+3||py<-3||py>cv.height+3) continue;
+    ctx.globalAlpha = s.a;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(px,py,s.r,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawOrbit(b, t) {
+  if (!b.orb) return;
+  let cx=0,cy=0;
+  if (b.par) {
+    const pp = bPos(B[b.par], t);
+    const ps = w2s(pp.x,pp.y);
+    cx=ps.px; cy=ps.py;
+  } else {
+    const c=w2s(0,0); cx=c.px; cy=c.py;
+  }
+  const r = b.orb * S.cam.zoom;
+  if (r < 1) return;
+  const isTgt = b.id===S.target || (S.ret && b.id==='earth');
+  ctx.strokeStyle = isTgt ? 'rgba(74,222,128,.22)' : 'rgba(70,110,200,.07)';
+  ctx.lineWidth   = isTgt ? 1.5 : 1;
+  ctx.beginPath();
+  ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.stroke();
+}
+
+function drawBody(b, t) {
+  const pos = bPos(b, t);
+  const {px,py} = w2s(pos.x, pos.y);
+  const r = Math.max(b.sz, 2.5);
+  if (px<-r*9||px>cv.width+r*9||py<-r*9||py>cv.height+r*9) return;
+
+  // Glow
+  const isSun = b.id==='sun';
+  const glowR = r * (isSun ? 7 : 4);
+  const gr = ctx.createRadialGradient(px,py,0,px,py,glowR);
+  gr.addColorStop(0, b.glo+'99');
+  gr.addColorStop(1, b.glo+'00');
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.arc(px,py,glowR,0,Math.PI*2);
+  ctx.fill();
+
+  // Body
+  ctx.fillStyle = b.col;
+  ctx.beginPath();
+  ctx.arc(px,py,r,0,Math.PI*2);
+  ctx.fill();
+
+  // Saturn rings
+  if (b.rings) {
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = '#c8b560';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(px,py,r*2.2,r*0.45,0.35,0,Math.PI*2);
+    ctx.stroke();
+    ctx.strokeStyle = '#a09040';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(px,py,r*1.8,r*0.35,0.35,0,Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Target pulse ring
+  const isTgt = b.id===S.target || (S.ret && b.id==='earth');
+  if (isTgt) {
+    const pulse = 0.5 + 0.5*Math.sin(Date.now()*0.003);
+    ctx.strokeStyle = `rgba(74,222,128,${0.45+0.45*pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px,py,r+5+pulse*3,0,Math.PI*2);
+    ctx.stroke();
+  }
+
+  // Earth launch ring in configure
+  if (b.id==='earth' && S.phase==='configure' && !S.ret) {
+    ctx.strokeStyle = 'rgba(59,130,246,.55)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.arc(px,py,r+10,0,Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Label
+  const zoom = S.cam.zoom;
+  if (zoom>18 || b.id==='sun' || b.id==='earth' || isTgt || b.par==='earth') {
+    ctx.fillStyle = isTgt ? '#4ade80' : '#5a6888';
+    ctx.font = '10px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText(b.name, px, py-r-5);
+  }
+}
+
+function drawShip() {
+  if (!S.ship) return;
+  const {px,py} = w2s(S.ship.x, S.ship.y);
+
+  // Trail (fading)
+  const n = S.trail.length;
+  if (n > 1) {
+    for (let i=1; i<n; i++) {
+      const a = (i/n)*0.72;
+      const p0 = w2s(S.trail[i-1].x, S.trail[i-1].y);
+      const p1 = w2s(S.trail[i].x,   S.trail[i].y);
+      ctx.strokeStyle = `rgba(90,180,255,${a})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p0.px,p0.py);
+      ctx.lineTo(p1.px,p1.py);
+      ctx.stroke();
+    }
+  }
+
+  // Glow halo
+  const hg = ctx.createRadialGradient(px,py,0,px,py,13);
+  hg.addColorStop(0,'rgba(130,205,255,.35)');
+  hg.addColorStop(1,'rgba(130,205,255,0)');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.arc(px,py,13,0,Math.PI*2);
+  ctx.fill();
+
+  // Ship orientation: point in velocity direction
+  const ang = Math.atan2(-S.ship.vy, S.ship.vx);
+  ctx.save();
+  ctx.translate(px,py);
+  ctx.rotate(ang);
+
+  // Exhaust flicker
+  const flk = 0.65 + 0.35*Math.sin(Date.now()*0.025);
+  ctx.fillStyle = `rgba(70,155,255,${flk*0.75})`;
+  ctx.beginPath();
+  ctx.moveTo(-8,-2.5); ctx.lineTo(-14-flk*3,0); ctx.lineTo(-8,2.5);
+  ctx.fill();
+
+  // Body (triangle pointing right)
+  ctx.fillStyle = '#e6f3ff';
+  ctx.beginPath();
+  ctx.moveTo(9,0); ctx.lineTo(-6,-4); ctx.lineTo(-6,4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+
+  // SOI entry flash ring
+  if (S.soiFlash > 0) {
+    ctx.strokeStyle = `rgba(255,215,50,${S.soiFlash*0.85})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px,py,14+(1-S.soiFlash)*22,0,Math.PI*2);
+    ctx.stroke();
+  }
+}
+
+function drawTrajPreview() {
+  if (!S.traj.length) return;
+  ctx.save();
+  ctx.setLineDash([5,7]);
+  ctx.strokeStyle = S.onCourse ? 'rgba(74,222,128,.65)' : 'rgba(200,105,35,.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const p0 = w2s(S.traj[0].x, S.traj[0].y);
+  ctx.moveTo(p0.px,p0.py);
+  for (let i=1; i<S.traj.length; i++) {
+    const p = w2s(S.traj[i].x,S.traj[i].y);
+    ctx.lineTo(p.px,p.py);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLaunchIndicator(pos) {
+  if (!S.assist || S.phase!=='configure') return;
+  const {px,py} = w2s(pos.x,pos.y);
+  const pulse = 0.5+0.5*Math.sin(Date.now()*0.004);
+
+  if (S.onCourse) {
+    ctx.strokeStyle = `rgba(74,222,128,${0.55+0.45*pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(px,py,22,0,Math.PI*2);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(74,222,128,${0.75+0.25*pulse})`;
+    ctx.font = 'bold 11px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('● LAUNCH NOW!', px, py-30);
+  } else {
+    ctx.strokeStyle = `rgba(255,175,50,.45)`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3,5]);
+    ctx.beginPath();
+    ctx.arc(px,py,22,0,Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,175,50,.7)';
+    ctx.font = '10px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('WAIT OR ADJUST', px, py-30);
+  }
+}
+
+function drawSOICircles(t) {
+  const show = ['earth','mars','venus','jupiter','saturn','uranus'];
+  for (const id of show) {
+    const b = B[id];
+    const soi = soiR(b) * S.cam.zoom;
+    if (soi < 4) continue;
+    const pos = bPos(b, t);
+    const {px,py} = w2s(pos.x,pos.y);
+    ctx.strokeStyle = b.col + '18';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2,5]);
+    ctx.beginPath();
+    ctx.arc(px,py,soi,0,Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawGravityAssist(t) {
+  if (!S.ship || !S.soiBody) return;
+  const b = B[S.soiBody];
+  const pos = bPos(b, t);
+  const {px,py} = w2s(pos.x,pos.y);
+  const soi = Math.max(soiR(b)*S.cam.zoom, 22);
+  const pulse = 0.5+0.5*Math.sin(Date.now()*0.005);
+
+  ctx.strokeStyle = `rgba(255,218,50,${0.18+0.18*pulse})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px,py,soi,0,Math.PI*2);
+  ctx.stroke();
+
+  const sp = w2s(S.ship.x,S.ship.y);
+  ctx.fillStyle = `rgba(255,218,50,${0.8+0.2*pulse})`;
+  ctx.font = 'bold 11px Courier New';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚡ GRAVITY ASSIST', sp.px, sp.py-22);
+  ctx.font = '10px Courier New';
+  ctx.fillStyle = `rgba(255,218,50,${0.6+0.2*pulse})`;
+  ctx.fillText(b.name, sp.px, sp.py-10);
+}
+
+function render() {
+  const t = S.t;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle = '#00010d';
+  ctx.fillRect(0,0,cv.width,cv.height);
+
+  drawStars();
+
+  for (const b of BD) drawOrbit(b, t);
+
+  // SOI circles in assist mode
+  if (S.assist && (S.phase==='configure'||S.phase==='flying'||S.phase==='returning')) {
+    drawSOICircles(t);
+  }
+
+  // Trajectory preview during configure
+  if (S.phase==='configure') drawTrajPreview();
+
+  for (const b of BD) drawBody(b, t);
+
+  drawShip();
+
+  if (S.phase==='flying'||S.phase==='returning') {
+    drawGravityAssist(t);
+  }
+
+  if (S.phase==='configure') {
+    const launchBodyId = S.ret ? S.target : 'earth';
+    const launchPos = bPos(B[launchBodyId], t);
+    drawLaunchIndicator(launchPos);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// GAME LOGIC
+// ═══════════════════════════════════════════════════════
+function selectMission(id) {
+  S.target  = id;
+  S.phase   = 'configure';
+  S.ret     = false;
+  S.t       = 0;
+  S.ship    = null;
+  S.trail   = [];
+  S.traj    = [];
+  S.soiBody = null;
+  S.soiFlash= 0;
+  S.energy  = B[id].eh || 0.5;
+  S.tScl    = B[id].ts || 0.05;
+  S.trajDirty = true;
+
+  camForMission(id);
+  showCfg();
+  syncEnergyUI();
+  syncTimescaleUI();
+}
+
+function doLaunch() {
+  if (S.phase !== 'configure') return;
+  S.shipAge = 0;
+
+  if (S.ret) {
+    // Return trip: launch from target planet
+    const b   = B[S.target];
+    const pos = bPos(b, S.t);
+    const vel = returnVel(S.energy, pos, b);
+    S.ship    = {x:pos.x, y:pos.y, vx:vel.vx, vy:vel.vy};
+    S.trail   = [{x:pos.x, y:pos.y}];
+    S.phase   = 'returning';
+  } else {
+    // Forward trip: launch from Earth
+    const ep  = bPos(B.earth, S.t);
+    const vel = launchVel(S.energy, ep);
+    S.ship    = {x:ep.x, y:ep.y, vx:vel.vx, vy:vel.vy};
+    S.trail   = [{x:ep.x, y:ep.y}];
+    S.phase   = 'flying';
+  }
+
+  S.follow = true;
+  showFly();
+}
+
+function simulate(dtReal) {
+  if (S.phase!=='flying' && S.phase!=='returning') return;
+  if (!S.ship) return;
+
+  const dtSim  = dtReal * S.tScl;
+  const nSteps = Math.min(200, Math.max(20, Math.ceil(dtSim / MAX_DT)));
+  const dt     = dtSim / nSteps;
+
+  for (let i=0; i<nSteps; i++) {
+    stepV(S.ship, dt, S.t + i*dt);
+  }
+  S.t       += dtSim;
+  S.shipAge += dtSim;
+
+  // Trail point
+  const last = S.trail[S.trail.length-1];
+  const ddx=S.ship.x-last.x, ddy=S.ship.y-last.y;
+  if (ddx*ddx+ddy*ddy > 6e-6) {
+    S.trail.push({x:S.ship.x, y:S.ship.y});
+    if (S.trail.length > 550) S.trail.shift();
+  }
+
+  checkArrivals();
+  checkSOI();
+}
+
+function checkArrivals() {
+  if (!S.ship || S.shipAge < 0.002) return; // ignore first moments
+
+  const tid = S.ret ? 'earth' : S.target;
+  const tb  = B[tid];
+  const tp  = bPos(tb, S.t);
+  const dx  = S.ship.x-tp.x, dy=S.ship.y-tp.y;
+  const dist= Math.sqrt(dx*dx+dy*dy);
+
+  if (dist < tb.cap) {
+    if (S.ret) {
+      // Round-trip complete
+      S.done.add(S.target);
+      S.phase = 'complete';
+      showModal('★ MISSION COMPLETE!',
+        `Round trip to ${B[S.target].name} complete!\n\nYou are a true space explorer! 🚀`,
+        [{label:'NEXT MISSION', cls:'bprim', fn:()=>{ hideModal(); showSel(); }}]);
+    } else {
+      S.phase = 'arrived';
+      showArrived();
+    }
+    return;
+  }
+
+  // Escaped solar system
+  const r2 = S.ship.x**2 + S.ship.y**2;
+  if (r2 > 220*220) {
+    S.phase = 'gameover';
+    showModal('LOST IN SPACE',
+      'Your spacecraft escaped the solar system.\nTry adjusting your trajectory.',
+      [{label:'TRY AGAIN', cls:'bprim', fn:()=>{ hideModal(); showSel(); }}]);
+  } else if (r2 < 0.003**2 && (S.target!=='sun' || S.ret)) {
+    // Crashed into Sun (unless heading for Sun)
+    S.phase = 'gameover';
+    showModal('☀ SOLAR IMPACT',
+      'Your spacecraft was consumed by the Sun.\nToo much retrograde burn!',
+      [{label:'TRY AGAIN', cls:'bprim', fn:()=>{ hideModal(); showSel(); }}]);
+  }
+}
+
+function checkSOI() {
+  if (!S.ship) return;
+  let newSOI = null;
+  for (const b of BD) {
+    if (b.id==='sun'||b.id==='earth') continue;
+    const soi = soiR(b);
+    const pos = bPos(b, S.t);
+    const dx=S.ship.x-pos.x, dy=S.ship.y-pos.y;
+    if (dx*dx+dy*dy < soi*soi) { newSOI=b.id; break; }
+  }
+  if (newSOI !== S.soiBody) {
+    if (newSOI) S.soiFlash = 1;
+    S.soiBody = newSOI;
+  }
+  if (S.soiFlash > 0) S.soiFlash = Math.max(0, S.soiFlash-0.016);
+}
+
+function refreshTraj(now) {
+  if (!S.trajDirty && (now-S.lastTraj)<85) return;
+  if (S.phase !== 'configure') return;
+  S.trajDirty = false;
+  S.lastTraj  = now;
+
+  let lx,ly, vx,vy, tid;
+
+  if (S.ret) {
+    const b  = B[S.target];
+    const lp = bPos(b, S.t);
+    lx=lp.x; ly=lp.y;
+    const vel = returnVel(S.energy, lp, b);
+    vx=vel.vx; vy=vel.vy;
+    tid = 'earth';
+  } else {
+    const ep = bPos(B.earth, S.t);
+    lx=ep.x; ly=ep.y;
+    const vel = launchVel(S.energy, ep);
+    vx=vel.vx; vy=vel.vy;
+    tid = S.target;
+  }
+
+  const tb  = B[tid];
+  const pyrs = S.ret ? (B[S.target].py||10) : (tb.py||10);
+  // More steps for outer planet trajectory accuracy
+  const steps = (tid==='neptune'||tid==='uranus') ? 2400
+              : (tid==='saturn'||tid==='jupiter')  ? 1500
+              : 700;
+
+  S.traj     = predictTraj(lx,ly,vx,vy,S.t,pyrs,steps);
+  S.onCourse = checkOnCourse(S.traj, tid);
+}
+
+// ═══════════════════════════════════════════════════════
+// HUD UPDATE
+// ═══════════════════════════════════════════════════════
+function updateHUD() {
+  const yr = Math.floor(S.t);
+  const d  = Math.floor((S.t-yr)*365.25);
+  document.getElementById('ht').textContent =
+    S.t<0.002 ? '—' : (yr>0?yr+'y ':'') + d + 'd';
+
+  if (S.ship) {
+    const spd = Math.sqrt(S.ship.vx**2+S.ship.vy**2);
+    document.getElementById('hspd').textContent = (spd*29.78).toFixed(1)+' km/s';
+    const tid = S.ret?'earth':S.target;
+    if (tid) {
+      const tp=bPos(B[tid],S.t);
+      const dx=S.ship.x-tp.x, dy=S.ship.y-tp.y;
+      document.getElementById('hdst').textContent =
+        Math.sqrt(dx*dx+dy*dy).toFixed(3)+' AU';
+    }
+  } else {
+    document.getElementById('hspd').textContent = '—';
+    document.getElementById('hdst').textContent = '—';
+  }
+
+  if (S.target) {
+    const mn = S.ret ? '← RETURN TO EARTH' : `→ ${B[S.target].name.toUpperCase()}`;
+    document.getElementById('hm').textContent = mn;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// UI PANELS
+// ═══════════════════════════════════════════════════════
+function showSel() {
+  S.phase  = 'select';
+  S.target = null;
+  S.ret    = false;
+  S.ship   = null;
+  S.trail  = [];
+  S.traj   = [];
+  S.t      = 0;
+
+  document.getElementById('sel').style.display = 'flex';
+  document.getElementById('cfg').style.display = 'none';
+  document.getElementById('fly').style.display = 'none';
+  document.getElementById('hm').textContent = 'SELECT MISSION';
+  document.getElementById('ht').textContent = '—';
+  document.getElementById('hint').textContent = '';
+
+  S.camTgt = {x:0,y:0,zoom:40};
+  S.cam    = {...S.camTgt};
+  S.follow = false;
+
+  buildLevelBtns();
+}
+
+function showCfg() {
+  const b = B[S.target];
+  document.getElementById('sel').style.display = 'none';
+  document.getElementById('cfg').style.display = 'flex';
+  document.getElementById('fly').style.display = 'none';
+
+  const title = S.ret
+    ? `← RETURN FROM ${b.name.toUpperCase()}`
+    : `MISSION: ${b.name.toUpperCase()} ${b.df}`;
+  document.getElementById('ctitle').textContent = title;
+  document.getElementById('chint').textContent  = b.hint || '';
+  document.getElementById('hint').textContent   =
+    S.assist ? 'Green ▼ shows optimal energy. Watch for LAUNCH NOW! indicator.' : '';
+}
+
+function showFly() {
+  document.getElementById('sel').style.display = 'none';
+  document.getElementById('cfg').style.display = 'none';
+  document.getElementById('fly').style.display = 'flex';
+  document.getElementById('ftitle').textContent =
+    S.ret ? '← RETURNING TO EARTH' : `→ ${B[S.target].name.toUpperCase()}`;
+  document.getElementById('hint').textContent =
+    'Use TIME slider to speed up. Gravity assists add ⚡ bonus speed!';
+}
+
+function showArrived() {
+  const b = B[S.target];
+
+  // Moon: one-way is fine, no return needed
+  if (b.id==='moon') {
+    S.done.add('moon');
+    showModal('★ MISSION COMPLETE!',
+      `You reached the Moon! 🌕\n\nA giant leap for your space career!\n\n${S.done.size} / ${TARGETS.length} missions done.`,
+      [{label:'NEXT MISSION', cls:'bprim', fn:()=>{ hideModal(); showSel(); }}]);
+    return;
+  }
+
+  showModal(`✓ ARRIVED AT ${b.name.toUpperCase()}!`,
+    `Mission accomplished! 🎉\n\n${b.name}: ${b.hint||''}\n\nReturn to Earth to complete the round trip?`,
+    [
+      { label:'YES — RETURN HOME', cls:'bprim', fn: () => {
+          hideModal();
+          S.ret     = true;
+          S.ship    = null;
+          S.trail   = [];
+          // Return energy: approximate inverse of forward hint
+          S.energy  = b.id==='moon' ? 0.35 : Math.max(0.2, Math.min(0.8, 1 - (b.eh||0.5)));
+          S.trajDirty = true;
+
+          // Camera to current target position
+          const tp = bPos(b, S.t);
+          const zoom = fitZoom(S.target) * 1.1;
+          S.camTgt = {x:tp.x, y:tp.y, zoom};
+          S.cam    = {...S.camTgt};
+
+          showCfg();
+          syncEnergyUI();
+        }
+      },
+      { label:'STAY — MISSION DONE', cls:'bsec', fn: () => {
+          S.done.add(S.target);
+          hideModal();
+          showSel();
+        }
+      },
+    ]);
+}
+
+function showModal(title, text, btns) {
+  document.getElementById('mtitle').innerHTML = title;
+  document.getElementById('mtext').textContent = text;
+  const el = document.getElementById('mbtns');
+  el.innerHTML = '';
+  for (const b of btns) {
+    const btn = document.createElement('button');
+    btn.className = b.cls;
+    btn.textContent = b.label;
+    btn.onclick = b.fn;
+    el.appendChild(btn);
+  }
+  document.getElementById('modal').classList.add('show');
+}
+
+function hideModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+
+function buildLevelBtns() {
+  const sel = document.getElementById('sel');
+  sel.innerHTML = '<div class="ph" style="width:100%">CHOOSE YOUR DESTINATION</div>';
+  for (const b of TARGETS) {
+    const btn = document.createElement('button');
+    btn.className = 'lbtn' + (S.done.has(b.id)?' done':'');
+    btn.innerHTML = `<span style="color:${b.col}">●</span> ${b.name}${S.done.has(b.id)?' ✓':''}`;
+    if (!S.done.has(b.id)) btn.style.borderColor = b.col+'66';
+    btn.onclick = () => selectMission(b.id);
+    sel.appendChild(btn);
+  }
+}
+
+function syncEnergyUI() {
+  const pct = Math.round(S.energy*100);
+  document.getElementById('eslider').value = pct;
+  document.getElementById('eval').textContent = pct+'%';
+
+  const b = S.target ? B[S.target] : null;
+  const hint = document.getElementById('ehint');
+  if (S.assist && b && b.eh !== null && !S.ret) {
+    hint.style.left    = (b.eh*100)+'%';
+    hint.style.display = 'block';
+  } else if (S.assist && S.ret && b) {
+    // Return hint: opposite side of slider
+    const retH = Math.max(0.15, Math.min(0.85, 1-(b.eh||0.5)));
+    hint.style.left    = (retH*100)+'%';
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+
+  // Update assist badge
+  document.getElementById('assist-badge').style.display =
+    S.assist && S.phase==='configure' ? 'block' : 'none';
+}
+
+function syncTimescaleUI() {
+  // log scale: 0.001 → 0, 20 → 100
+  const lo = Math.log10(0.001), hi = Math.log10(20);
+  const v = (Math.log10(Math.max(0.001, S.tScl)) - lo) / (hi - lo) * 100;
+  document.getElementById('ts-range').value = Math.max(0,Math.min(100,v));
+  document.getElementById('tsval').textContent = fmtTs(S.tScl);
+}
+
+function fmtTs(ts) {
+  if (ts < 0.003)  return (ts*365.25*24).toFixed(0)+'h/s';
+  if (ts < 0.08)   return (ts*365.25).toFixed(1)+'d/s';
+  if (ts < 1.5)    return (ts*365.25).toFixed(0)+'d/s';
+  return ts.toFixed(1)+'yr/s';
+}
+
+// ═══════════════════════════════════════════════════════
+// INPUT HANDLERS
+// ═══════════════════════════════════════════════════════
+document.getElementById('eslider').addEventListener('input', e => {
+  S.energy = parseInt(e.target.value)/100;
+  document.getElementById('eval').textContent = e.target.value+'%';
+  S.trajDirty = true;
+  syncEnergyUI();
+});
+
+document.getElementById('blaunch').addEventListener('click', doLaunch);
+document.getElementById('bback').addEventListener('click', () => showSel());
+
+document.getElementById('atog').addEventListener('click', () => {
+  S.assist = !S.assist;
+  document.getElementById('aknob').classList.toggle('on', S.assist);
+  document.getElementById('assist-badge').style.display =
+    S.assist && S.phase==='configure' ? 'block' : 'none';
+  syncEnergyUI();
+  S.trajDirty = true;
+  document.getElementById('hint').textContent =
+    S.assist ? 'Green ▼ shows optimal energy. Watch for LAUNCH NOW! indicator.' : '';
+});
+
+document.getElementById('ts-range').addEventListener('input', e => {
+  const v  = parseInt(e.target.value)/100;
+  const lo = Math.log10(0.001), hi = Math.log10(20);
+  S.tScl = Math.pow(10, lo + v*(hi-lo));
+  document.getElementById('tsval').textContent = fmtTs(S.tScl);
+});
+
+document.getElementById('bfollow').addEventListener('click', () => {
+  S.follow = true;
+});
+
+document.getElementById('boverview').addEventListener('click', () => {
+  S.follow = false;
+  const b = S.target ? B[S.target] : null;
+  const maxR = b ? Math.max(b.orb||0,1.0)*1.6 : 1.6;
+  S.camTgt = {
+    x:0, y:0,
+    zoom: Math.min(cv.width,cv.height)*0.42/(maxR*1.5)
+  };
+});
+
+document.getElementById('babort').addEventListener('click', () => showSel());
+
+// Zoom buttons
+document.getElementById('z+').addEventListener('click',()=>{
+  S.cam.zoom *= 1.45; S.camTgt.zoom=S.cam.zoom; S.follow=false;
+});
+document.getElementById('z-').addEventListener('click',()=>{
+  S.cam.zoom /= 1.45; S.camTgt.zoom=S.cam.zoom; S.follow=false;
+});
+document.getElementById('zf').addEventListener('click',()=>{
+  if (S.target) {
+    camForMission(S.target);
+  } else {
+    S.camTgt={x:0,y:0,zoom:40};
+  }
+  S.follow=false;
+});
+
+// Mouse pan / zoom
+cv.addEventListener('mousedown', e=>{
+  S.drag=true;
+  S.dragP={x:e.clientX,y:e.clientY};
+  S.dragC={x:S.cam.x,y:S.cam.y};
+  S.follow=false;
+});
+cv.addEventListener('mousemove', e=>{
+  if(!S.drag) return;
+  S.cam.x = S.dragC.x - (e.clientX-S.dragP.x)/S.cam.zoom;
+  S.cam.y = S.dragC.y + (e.clientY-S.dragP.y)/S.cam.zoom;
+  S.camTgt.x=S.cam.x; S.camTgt.y=S.cam.y;
+});
+cv.addEventListener('mouseup', ()=>{ S.drag=false; });
+cv.addEventListener('mouseleave',()=>{ S.drag=false; });
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const f = e.deltaY>0 ? 0.85 : 1.18;
+  S.cam.zoom = Math.max(1,Math.min(90000,S.cam.zoom*f));
+  S.camTgt.zoom=S.cam.zoom; S.follow=false;
+},{passive:false});
+
+// Touch pan / pinch
+let tt=[];
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  tt=Array.from(e.touches);
+  if(tt.length===1){
+    S.drag=true;
+    S.dragP={x:tt[0].clientX,y:tt[0].clientY};
+    S.dragC={x:S.cam.x,y:S.cam.y};
+    S.follow=false;
+  } else if(tt.length===2){
+    S.drag=false;
+    S.pinchD0=Math.hypot(tt[0].clientX-tt[1].clientX,tt[0].clientY-tt[1].clientY);
+    S.pinchZ0=S.cam.zoom;
+  }
+},{passive:false});
+
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  tt=Array.from(e.touches);
+  if(tt.length===1&&S.drag){
+    S.cam.x=S.dragC.x-(tt[0].clientX-S.dragP.x)/S.cam.zoom;
+    S.cam.y=S.dragC.y+(tt[0].clientY-S.dragP.y)/S.cam.zoom;
+    S.camTgt.x=S.cam.x; S.camTgt.y=S.cam.y;
+  } else if(tt.length===2){
+    const d=Math.hypot(tt[0].clientX-tt[1].clientX,tt[0].clientY-tt[1].clientY);
+    S.cam.zoom=Math.max(1,Math.min(90000,S.pinchZ0*d/S.pinchD0));
+    S.camTgt.zoom=S.cam.zoom; S.follow=false;
+  }
+},{passive:false});
+
+cv.addEventListener('touchend',e=>{
+  e.preventDefault();
+  if(e.touches.length===0) S.drag=false;
+  tt=Array.from(e.touches);
+},{passive:false});
+
+// ═══════════════════════════════════════════════════════
+// MAIN LOOP
+// ═══════════════════════════════════════════════════════
+let last=0;
+
+function loop(ts) {
+  const dt = Math.min((ts-last)/1000, 0.05);
+  last = ts;
+
+  // Simulation step
+  if (S.phase==='flying'||S.phase==='returning') {
+    simulate(dt);
+  } else {
+    // Slowly advance planets so player can see alignment forming
+    S.t += dt * 0.018;
+  }
+
+  // Trajectory preview (configure phase)
+  if (S.phase==='configure') refreshTraj(ts);
+
+  // Camera follow
+  if (S.follow && S.ship) {
+    S.camTgt.x = S.ship.x;
+    S.camTgt.y = S.ship.y;
+  }
+  lerpCam(dt);
+
+  render();
+  updateHUD();
+
+  requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+resize();
+showSel();
+last = performance.now();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
